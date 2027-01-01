@@ -1,1 +1,34 @@
-
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cyber Raid</title>
+    <script src="https://telegram.org"></script>
+    <style>
+        body { background-color: #0b0e14; color: #00f3ff; font-family: sans-serif; text-align: center; padding: 20px; }
+        .card { border: 1px solid #ff007f; border-radius: 12px; padding: 15px; margin: 15px 0; background: #141923; }
+        button { background: linear-gradient(45deg, #00f3ff, #ff007f); border: none; color: #fff; padding: 12px 24px; border-radius: 8px; font-weight: bold; font-size: 16px; width: 100%; cursor: pointer; }
+    </style>
+</head>
+<body>
+    <h2 id="user-name">Загрузка профиля...</h2>
+    <div class="card">
+        <p>Баланс: <strong>1000 Кредитов</strong> | <strong>0 Кристаллов</strong></p>
+    </div>
+    <div class="card">
+        <h3>Локация: Неоновые трущобы</h3>
+        <p>Длительность: 1 час | Награда: Чипы</p>
+        <button onclick="startRaid()">ОТПРАВИТЬ В РЕЙД</button>
+    </div>
+    <script>
+        const tg = window.Telegram.WebApp;
+        tg.expand();
+        const user = tg.initDataUnsafe?.user;
+        document.getElementById('user-name').innerText = user ? `Наемник: ${user.first_name}` : 'Наемник: Гость';
+        function startRaid() {
+            tg.showAlert('Боец отправлен в рейд на 1 час!');
+        }
+    </script>
+</body>
+</html>
