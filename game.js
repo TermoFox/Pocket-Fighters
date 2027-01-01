@@ -191,6 +191,12 @@ function fightArena() {
   else { state.rating = Math.max(800, state.rating - 15); state.lastLog = '<div>⚔️ Соперник: <b>' + en.name + '</b> (' + en.power + ')</div><div style="color:var(--pink);font-weight:bold;">❌ ПОРАЖЕНИЕ! -15 рейтинга</div>'; }
   save();
 }
+function el(tag, cls, html) {
+  const d = document.createElement(tag);
+  if (cls) d.className = cls;
+  if (html !== undefined) d.innerHTML = html;
+  return d;
+}
 
 function renderUI() {
   const curAv = ALL_AVATARS.find(a => a.id === state.equippedAv) || ALL_AVATARS[0];
@@ -201,77 +207,180 @@ function renderUI() {
   document.getElementById('credits-val').innerText = state.credits;
   document.getElementById('crystals-val').innerText = state.crystals;
   document.getElementById('power-val').innerText = getTotalPower();
+
   const box = document.getElementById('app-content');
+  box.innerHTML = '';
+  const wrap = el('div', '');
+  wrap.style.padding = '15px';
+  box.appendChild(wrap);
 
   if (currentTab === 'profile') {
-    const avCards = state.ownedAvatars.map(id => {
-      const a = ALL_AVATARS.find(x => x.id === id); if (!a) return '';
-      const eq = state.equippedAv === id;
-      const sellBtn = id !== 'av1' ? '<button class="btn btn-pink btn-sm" style="margin-top:5px;" onclick="sellCosmetic(\'avatar\',\'' + id + '\')">💎 Продать</button>' : '';
-      return '<div class="wardrobe-card"><img src="' + a.img + '" class="item-img ' + curFr.css + '" style="margin:0 auto 6px;"><div class="card-title" style="font-size:12px;">' + a.name + '</div><button class="btn ' + (eq ? 'btn-green' : '') + ' btn-sm" style="margin-top:6px;" onclick="equipCosmetic(\'avatar\',\'' + id + '\')">' + (eq ? '✓ Надет' : 'Надеть') + '</button>' + sellBtn + '</div>';
-    }).join('');
-    const frCards = state.ownedFrames.map(id => {
-      const f = ALL_FRAMES.find(x => x.id === id); if (!f) return '';
+    wrap.appendChild(el('h3', '', 'Гардероб и Синтез'));
+    const resCard = el('div', 'card');
+    resCard.appendChild(el('div', 'card-sub', 'Ресурсы: ' + state.resFiber + ' 🧵 Нано-волокно | ' + state.resHolo + ' 💠 Голо-ядра'));
+    const row = el('div', 'btn-row');
+    const b1 = el('button', 'btn btn-sm', '🎨 Крафт Рамки (3 🧵)');
+    b1.style.flex = '1'; b1.onclick = () => craftCosmetic('frame');
+    const b2 = el('button', 'btn btn-pink btn-sm', '🧬 Крафт Аватара (2 💠)');
+    b2.style.flex = '1'; b2.onclick = () => craftCosmetic('avatar');
+    row.append(b1, b2); resCard.appendChild(row); wrap.appendChild(resCard);
+
+    wrap.appendChild(el('h3', '', 'Мои Рамки (' + state.ownedFrames.length + '/7)'));
+    const frGrid = el('div', 'grid-2');
+    state.ownedFrames.forEach(id => {
+      const f = ALL_FRAMES.find(x => x.id === id); if (!f) return;
       const eq = state.equippedFr === id;
-      const sellBtn = id !== 'fr_none' ? '<button class="btn btn-pink btn-sm" style="margin-top:5px;" onclick="sellCosmetic(\'frame\',\'' + id + '\')">💎 Продать</button>' : '';
-      return '<div class="wardrobe-card"><img src="' + curAv.img + '" class="item-img ' + f.css + '" style="margin:0 auto 6px;"><div class="card-title" style="font-size:12px;">' + f.name + '</div><button class="btn ' + (eq ? 'btn-green' : '') + ' btn-sm" style="margin-top:6px;" onclick="equipCosmetic(\'frame\',\'' + id + '\')">' + (eq ? '✓ Надета' : 'Надеть') + '</button>' + sellBtn + '</div>';
-    }).join('');
-    box.innerHTML = '<div style="padding:15px;"><h3>Гардероб и Синтез</h3><div class="card"><div class="card-sub">Ресурсы из рейдов: <b>' + state.resFiber + ' 🧵 Нано-волокно</b> | <b>' + state.resHolo + ' 💠 Голо-ядра</b></div><div class="btn-row"><button class="btn btn-sm" style="flex:1" onclick="craftCosmetic(\'frame\')">🎨 Крафт Рамки (3 🧵)</button><button class="btn btn-pink btn-sm" style="flex:1" onclick="craftCosmetic(\'avatar\')">🧬 Крафт Аватара (2 💠)</button></div></div><h3>Мои Рамки (' + state.ownedFrames.length + '/7)</h3><div class="grid-2">' + frCards + '</div><h3>Мои Аватары (' + state.ownedAvatars.length + '/4)</h3><div class="grid-2">' + avCards + '</div></div>';
+      const c = el('div', 'wardrobe-card');
+      const img = el('img', 'item-img ' + f.css);
+      img.src = curAv.img; img.style.margin = '0 auto 6px';
+      const t = el('div', 'card-title', f.name); t.style.fontSize = '12px';
+      const btn = el('button', 'btn btn-sm ' + (eq ? 'btn-green' : ''), eq ? '✓ Надета' : 'Надеть');
+      btn.style.marginTop = '6px'; btn.onclick = () => equipCosmetic('frame', id);
+      c.append(img, t, btn);
+      if (id !== 'fr_none') {
+        const sb = el('button', 'btn btn-pink btn-sm', '💎 Продать');
+        sb.style.marginTop = '5px'; sb.onclick = () => sellCosmetic('frame', id);
+        c.appendChild(sb);
+      }
+      frGrid.appendChild(c);
+    });
+    wrap.appendChild(frGrid);
+
+    wrap.appendChild(el('h3', '', 'Мои Аватары (' + state.ownedAvatars.length + '/4)'));
+    const avGrid = el('div', 'grid-2');
+    state.ownedAvatars.forEach(id => {
+      const a = ALL_AVATARS.find(x => x.id === id); if (!a) return;
+      const eq = state.equippedAv === id;
+      const c = el('div', 'wardrobe-card');
+      const img = el('img', 'item-img ' + curFr.css);
+      img.src = a.img; img.style.margin = '0 auto 6px';
+      const t = el('div', 'card-title', a.name); t.style.fontSize = '12px';
+      const btn = el('button', 'btn btn-sm ' + (eq ? 'btn-green' : ''), eq ? '✓ Надет' : 'Надеть');
+      btn.style.marginTop = '6px'; btn.onclick = () => equipCosmetic('avatar', id);
+      c.append(img, t, btn);
+      if (id !== 'av1') {
+        const sb = el('button', 'btn btn-pink btn-sm', '💎 Продать');
+        sb.style.marginTop = '5px'; sb.onclick = () => sellCosmetic('avatar', id);
+        c.appendChild(sb);
+      }
+      avGrid.appendChild(c);
+    });
+    wrap.appendChild(avGrid);
   } else if (currentTab === 'raids') {
+    wrap.appendChild(el('h3', '', 'АФК-Экспедиции'));
     if (state.activeRaid) {
-      box.innerHTML = '<div style="padding:15px;"><h3>АФК-Экспедиции</h3><div class="timer-box"><div style="color:#8b9bb4;font-size:13px;">Идет зачистка:</div><div style="font-weight:bold;font-size:18px;margin-top:4px;">' + state.activeRaid.name + '</div><div class="timer-val" id="raid-timer">00:00:00</div><button id="claim-btn" class="btn btn-green" onclick="claimRaid()" disabled>Ожидание...</button></div></div>';
+      const tb = el('div', 'timer-box');
+      tb.appendChild(el('div', 'card-sub', 'Идет зачистка сектора:'));
+      const nm = el('div', 'card-title', state.activeRaid.name);
+      nm.style.fontSize = '18px'; nm.style.marginTop = '4px';
+      const tv = el('div', 'timer-val', '00:00:00'); tv.id = 'raid-timer';
+      const cb = el('button', 'btn btn-green', 'Ожидание...');
+      cb.id = 'claim-btn'; cb.disabled = true; cb.onclick = claimRaid;
+      tb.append(nm, tv, cb); wrap.appendChild(tb);
     } else {
-      box.innerHTML = '<div style="padding:15px;"><h3>АФК-Экспедиции</h3>' +
-        '<div class="card"><div class="item-flex"><img src="./battery1.jpg" class="item-img"><div class="item-info"><div class="card-header"><span class="card-title">⚡ Быстрая вылазка</span><span style="color:var(--cyan);font-size:12px;">10 сек</span></div><div class="card-sub">Награда: 150 🪙, 🧵 Нано-волокно и шанс на экипировку.</div></div></div><button class="btn" onclick="startRaid(\'Быстрая вылазка\',10,150,0.9)">Отправить бойца</button></div>' +
-        '<div class="card"><div class="item-flex"><img src="./battery2.jpg" class="item-img"><div class="item-info"><div class="card-header"><span class="card-title">🏭 Неоновые трущобы</span><span style="color:var(--cyan);font-size:12px;">1 час</span></div><div class="card-sub">Награда: 600 🪙, ресурсы для крафта рамок и редкое оружие.</div></div></div><button class="btn" onclick="startRaid(\'Неоновые трущобы\',3600,600,0.95)">Отправить бойца</button></div>' +
-        '<div class="card"><div class="item-flex"><img src="./chip6.jpg" class="item-img"><div class="item-info"><div class="card-header"><span class="card-title">🏢 Серверная Корпорации</span><span style="color:var(--pink);font-size:12px;">4 часа</span></div><div class="card-sub">Награда: 2500 🪙, 💠 Голо-ядра и топовые чипы V5/V6.</div></div></div><button class="btn btn-pink" onclick="startRaid(\'Серверная Корпорации\',14400,2500,1.0)">Отправить бойца</button></div></div>';
+      const raids = [
+        { name: '⚡ Быстрая вылазка', time: '10 сек', sec: 10, rew: 150, ch: 0.9, img: './battery1.jpg', desc: 'Награда: 150 🪙, 🧵 Нано-волокно и шанс на лут.', pink: false },
+        { name: '🏭 Неоновые трущобы', time: '1 час', sec: 3600, rew: 600, ch: 0.95, img: './battery2.jpg', desc: 'Награда: 600 🪙, ресурсы для рамок и оружие.', pink: false },
+        { name: '🏢 Серверная Корпорации', time: '4 часа', sec: 14400, rew: 2500, ch: 1.0, img: './chip6.jpg', desc: 'Награда: 2500 🪙, 💠 Голо-ядра и топовые чипы.', pink: true }
+      ];
+      raids.forEach(r => {
+        const c = el('div', 'card');
+        const fl = el('div', 'item-flex');
+        const im = el('img', 'item-img'); im.src = r.img;
+        const inf = el('div', 'item-info');
+        const hd = el('div', 'card-header');
+        hd.append(el('span', 'card-title', r.name), el('span', '', r.time));
+        inf.append(hd, el('div', 'card-sub', r.desc));
+        fl.append(im, inf);
+        const btn = el('button', 'btn ' + (r.pink ? 'btn-pink' : ''), 'Отправить бойца');
+        btn.onclick = () => startRaid(r.name, r.sec, r.rew, r.ch);
+        c.append(fl, btn); wrap.appendChild(c);
+      });
     }
-  } else if (currentTab === 'inv') {const itemsHtml = state.inventory.length === 0 ? 'Склад пуст. Отправь бойца в рейд!' : state.inventory.map(it => {
-const cost = (it.plus + 1) * 150, ch = it.plus < 4 ? '100%' : (it.plus === 4 ? '65% (Риск!)' : '45% (Риск!)');
-return '' + it.name + ' +' + it.plus + '⚔️ +' + (it.basePower * (it.plus + 1)) + 'Шанс заточки: ' + ch + '🔨 Точить (' + cost + ' 🪙)💎 На рынок';
-}).join('');
-box.innerHTML = 'Склад и ЗаточкаДо +4 шанс 100%. С +5 предмет может сгореть!' + itemsHtml + '';
-} else if (currentTab === 'auc') {
-const lotsHtml = state.auction.map(l => {
-const imgCls = l.type === 'frame' ? 'item-img ' + l.css : 'item-img';
-const sub = l.type === 'item' ? 'Продавец: ' + l.seller + ' | Сила: +' + (l.basePower * (l.plus + 1)) + '' : 'Продавец: ' + l.seller + ' | Эксклюзивный образ';
-return '' + l.name + (l.plus !== undefined ? ' +' + l.plus + '' : '') + '' + l.price + ' 💎' + sub + '' + (l.isMine ? 'Снять лот с продажи' : 'Купить за ' + l.price + ' 💎') + '';
-}).join('');
-box.innerHTML = 'Черный рынок💎 Экипировка, Рамки и Аватары за Кристаллы. Налог: 15%.' + lotsHtml + '';
   } else if (currentTab === 'inv') {
-    const h = state.inventory.length === 0 ? '<div class="card-sub">Склад пуст. Отправь бойца в рейд!</div>' : state.inventory.map(it => {
-      const c = (it.plus + 1) * 150, ch = it.plus < 4 ? '100%' : (it.plus === 4 ? '65%' : '45%');
-      return '<div class="card rarity-' + it.rarity + '"><div class="item-flex"><img src="' + it.img + '" class="item-img"><div class="item-info"><div class="card-header"><span class="card-title">' + it.name + ' <span class="plus-tag">+' + it.plus + '</span></span><span style="font-size:12px;color:var(--pink);">⚔️ +' + (it.basePower * (it.plus + 1)) + '</span></div><div class="card-sub">Шанс заточки: ' + ch + '</div></div></div><div class="btn-row"><button class="btn btn-sm" style="flex:1" onclick="upgradeItem(' + it.id + ')">🔨 Точить (' + c + ' 🪙)</button><button class="btn btn-pink btn-sm" style="flex:1" onclick="sellOnAuction(' + it.id + ')">💎 На рынок</button></div></div>';
-    }).join('');
-    box.innerHTML = '<div style="padding:15px;"><h3>Склад и Заточка</h3><div class="card-sub" style="margin-bottom:12px;">До <b>+4</b> шанс 100%. С <b>+5</b> предмет может сгореть!</div>' + h + '</div>';
+    wrap.appendChild(el('h3', '', 'Склад и Заточка'));
+    const note = el('div', 'card-sub', 'До +4 шанс 100%. С +5 предмет может сгореть при неудаче!');
+    note.style.marginBottom = '12px'; wrap.appendChild(note);
+    if (state.inventory.length === 0) wrap.appendChild(el('div', 'card-sub', 'Склад пуст. Отправь бойца в рейд!'));
+    state.inventory.forEach(it => {
+      const cost = (it.plus + 1) * 150, ch = it.plus < 4 ? '100%' : (it.plus === 4 ? '65% (Риск!)' : '45% (Риск!)');
+      const c = el('div', 'card rarity-' + it.rarity);
+      const fl = el('div', 'item-flex');
+      const im = el('img', 'item-img'); im.src = it.img;
+      const inf = el('div', 'item-info');
+      const hd = el('div', 'card-header');
+      hd.append(el('span', 'card-title', it.name + ' +' + it.plus), el('span', '', '⚔️ +' + (it.basePower * (it.plus + 1))));
+      inf.append(hd, el('div', 'card-sub', 'Шанс заточки: ' + ch));
+      fl.append(im, inf);
+      const row = el('div', 'btn-row');
+      const b1 = el('button', 'btn btn-sm', '🔨 Точить (' + cost + ' 🪙)');
+      b1.style.flex = '1'; b1.onclick = () => upgradeItem(it.id);
+      const b2 = el('button', 'btn btn-pink btn-sm', '💎 На рынок');
+      b2.style.flex = '1'; b2.onclick = () => sellOnAuction(it.id);
+      row.append(b1, b2); c.append(fl, row); wrap.appendChild(c);
+    });
   } else if (currentTab === 'auc') {
-    const h = state.auction.map(l => {
-      const cls = l.type === 'frame' ? 'item-img ' + l.css : 'item-img';
-      const sub = l.type === 'item' ? 'Продавец: <b>' + l.seller + '</b> | Сила: <b>+' + (l.basePower * (l.plus + 1)) + '</b>' : 'Продавец: <b>' + l.seller + '</b> | Образ';
-      return '<div class="card rarity-' + l.rarity + '"><div class="item-flex" style="margin-bottom:8px;"><img src="' + l.img + '" class="' + cls + '"><div class="item-info"><div class="card-header"><span class="card-title">' + l.name + (l.plus !== undefined ? ' <span class="plus-tag">+' + l.plus + '</span>' : '') + '</span><span style="color:var(--cyan);font-weight:bold;">' + l.price + ' 💎</span></div><div class="card-sub">' + sub + '</div></div></div><button class="btn ' + (l.isMine ? '' : 'btn-green') + ' btn-sm" style="width:100%" onclick="buyAuctionItem(' + l.id + ')">' + (l.isMine ? 'Снять лот с продажи' : 'Купить за ' + l.price + ' 💎') + '</button></div>';
-    }).join('');
-    box.innerHTML = '<div style="padding:15px;"><h3>Черный рынок</h3><div class="tax-note">💎 Экипировка, Рамки и Аватары за Кристаллы. Налог: <b>15%</b>.</div>' + h + '</div>';
+    wrap.appendChild(el('h3', '', 'Черный рынок'));
+    wrap.appendChild(el('div', 'tax-note', '💎 Экипировка, Рамки и Аватары за Кристаллы. Налог площадки: 15%.'));
+    state.auction.forEach(l => {
+      const c = el('div', 'card rarity-' + l.rarity);
+      const fl = el('div', 'item-flex'); fl.style.marginBottom = '8px';
+      const im = el('img', l.type === 'frame' ? 'item-img ' + l.css : 'item-img'); im.src = l.img;
+      const inf = el('div', 'item-info');
+      const hd = el('div', 'card-header');
+      const title = l.name + (l.plus !== undefined ? ' +' + l.plus : '');
+      hd.append(el('span', 'card-title', title), el('span', '', l.price + ' 💎'));
+      const sub = l.type === 'item' ? 'Продавец: ' + l.seller + ' | Сила: +' + (l.basePower * (l.plus + 1)) : 'Продавец: ' + l.seller + ' | Образ';
+      inf.append(hd, el('div', 'card-sub', sub));
+      fl.append(im, inf);
+      const btn = el('button', 'btn btn-sm ' + (l.isMine ? '' : 'btn-green'), l.isMine ? 'Снять лот с продажи' : 'Купить за ' + l.price + ' 💎');
+      btn.onclick = () => buyAuctionItem(l.id);
+      c.append(fl, btn); wrap.appendChild(c);
+    });
   } else if (currentTab === 'arena') {
+    wrap.appendChild(el('h3', '', 'Кибер-Арена (Рейтинг: ' + state.rating + ')'));
+    const ac = el('div', 'card');
+    ac.appendChild(el('div', 'card-sub', 'Побеждай за счет Силы заточенных предметов и поднимайся в Топ!'));
+    const fb = el('button', 'btn btn-pink', '⚔️ Найти соперника и в бой');
+    fb.onclick = fightArena; ac.appendChild(fb);
+    if (state.lastLog) ac.appendChild(el('div', 'battle-log', state.lastLog));
+    wrap.appendChild(ac);
+
+    wrap.appendChild(el('h3', '', 'Топ наемников'));
+    const lc = el('div', 'card');
     const ldr = [{ name: 'CyberKing', rating: 2450 }, { name: 'Arasaka_Agent', rating: 1980 }, { name: 'Kiber_Volk', rating: 1520 }, { name: 'Valkyrie_X', rating: 1210 }, { name: playerName + ' (Вы)', rating: state.rating, isMe: true }].sort((a, b) => b.rating - a.rating);
-    const h = ldr.map((p, i) => '<div class="rank-row ' + (p.isMe ? 'rank-me' : '') + '"><span>#' + (i + 1) + ' ' + p.name + '</span><span>🏆 ' + p.rating + '</span></div>').join('');
-    box.innerHTML = '<div style="padding:15px;"><h3>Кибер-Арена (Рейтинг: <span style="color:var(--gold);">' + state.rating + '</span>)</h3><div class="card"><div class="card-sub">Побеждай за счет Силы заточенных предметов!</div><button class="btn btn-pink" onclick="fightArena()">⚔️ Найти соперника и в бой</button>' + (state.lastLog ? '<div class="battle-log">' + state.lastLog + '</div>' : '') + '</div><h3>Топ наемников</h3><div class="card">' + h + '</div></div>';
+    ldr.forEach((p, i) => {
+      const r = el('div', 'rank-row ' + (p.isMe ? 'rank-me' : ''));
+      r.append(el('span', '', '#' + (i + 1) + ' ' + p.name), el('span', '', '🏆 ' + p.rating));
+      lc.appendChild(r);
+    });
+    wrap.appendChild(lc);
   } else if (currentTab === 'shop') {
-    box.innerHTML = '<div style="padding:15px;"><h3>Банк и Премиум-образы</h3>' +
-      '<div class="card"><div class="item-flex"><img src="./crystals.jpg" class="item-img"><div class="item-info"><div class="card-header"><span class="card-title">Горсть кристаллов (50 💎)</span><span style="color:var(--green);font-weight:bold;">490 ₽</span></div><div class="card-sub">Пополнение счета кристаллов.</div></div></div><button class="btn" onclick="buyCrystals(50)">Тест (+50 💎)</button></div>' +
-      '<div class="card"><div class="item-flex"><img src="./crystals.jpg" class="item-img"><div class="item-info"><div class="card-header"><span class="card-title">Кейс Корпората (300 💎)</span><span style="color:var(--green);font-weight:bold;">2 490 ₽</span></div><div class="card-sub">Выбор лидеров Арены.</div></div></div><button class="btn btn-pink" onclick="buyCrystals(300)">Тест (+300 💎)</button></div>' +
-      '<h3>Эксклюзив за Кристаллы</h3>' +
-      '<div class="card rarity-legend"><div class="item-flex"><img src="./avatar1.jpg" class="item-img frame-gold"><div class="item-info"><div class="card-header"><span class="card-title">Рамка: Золото Корпорации</span><span style="color:var(--cyan);font-weight:bold;">80 💎</span></div><div class="card-sub">Яркое золотое свечение профиля.</div></div></div><button class="btn btn-gold" onclick="buyShopCosmetic(\'frame\',\'fr_gold\',80)">Купить за 80 💎</button></div>' +
-      '<div class="card rarity-legend"><div class="item-flex"><img src="./avatar4.jpg" class="item-img"><div class="item-info"><div class="card-header"><span class="card-title">Аватар: Призрак Сети</span><span style="color:var(--cyan);font-weight:bold;">100 💎</span></div><div class="card-sub">Легендарный облик наемника.</div></div></div><button class="btn btn-gold" onclick="buyShopCosmetic(\'avatar\',\'av4\',100)">Купить за 100 💎</button></div></div>';
-  }
+    wrap.appendChild(el('h3', '', 'Банк и Премиум-образы'));
+    const packs = [
+      { title: 'Горсть кристаллов (50 💎)', price: '490 ₽', desc: 'Пополнение счета кристаллов.', img: './crystals.jpg', btn: 'Тест (+50 💎)', fn: () => buyCrystals(50), cls: 'btn' },
+      { title: 'Кейс Корпората (300 💎)', price: '2 490 ₽', desc: 'Выбор лидеров Арены.', img: './crystals.jpg', btn: 'Тест (+300 💎)', fn: () => buyCrystals(300), cls: 'btn btn-pink' },
+      { title: 'Рамка: Золото Корпорации', price: '80 💎', desc: 'Яркое золотое свечение профиля.', img: './avatar1.jpg', imgCls: 'item-img frame-gold', btn: 'Купить за 80 💎', fn: () => buyShopCosmetic('frame', 'fr_gold', 80), cls: 'btn btn-gold' },
+      { title: 'Аватар: Призрак Сети', price: '100 💎', desc: 'Легендарный облик наемника.', img: './avatar4.jpg', btn: 'Купить за 100 💎', fn: () => buyShopCosmetic('avatar', 'av4', 100), cls: 'btn btn-gold' }
+    ];
+    packs.forEach(p => {const c = el('div', 'card');
+const fl = el('div', 'item-flex');
+const im = el('img', p.imgCls || 'item-img'); im.src = p.img;
+const inf = el('div', 'item-info');
+const hd = el('div', 'card-header');
+hd.append(el('span', 'card-title', p.title), el('span', '', p.price));
+inf.append(hd, el('div', 'card-sub', p.desc));
+fl.append(im, inf);
+const b = el('button', p.cls, p.btn); b.onclick = p.fn;
+c.append(fl, b); wrap.appendChild(c);
+});
 }
-
+}
 setInterval(() => {
-  if (!state.activeRaid || currentTab !== 'raids') return;
-  const l = Math.max(0, Math.ceil((state.activeRaid.endTime - Date.now()) / 1000));
-  const tEl = document.getElementById('raid-timer'), btn = document.getElementById('claim-btn');
-  if (tEl) tEl.innerText = String(Math.floor(l / 3600)).padStart(2, '0') + ':' + String(Math.floor((l % 3600) / 60)).padStart(2, '0') + ':' + String(l % 60).padStart(2, '0');
-  if (btn) { btn.disabled = l > 0; btn.innerText = l === 0 ? '🎁 ЗАБРАТЬ ДОБЫЧУ!' : 'Ожидание...'; }
+if (!state.activeRaid || currentTab !== 'raids') return;
+const l = Math.max(0, Math.ceil((state.activeRaid.endTime - Date.now()) / 1000));
+const tEl = document.getElementById('raid-timer'), btn = document.getElementById('claim-btn');
+if (tEl) tEl.innerText = String(Math.floor(l / 3600)).padStart(2, '0') + ':' + String(Math.floor((l % 3600) / 60)).padStart(2, '0') + ':' + String(l % 60).padStart(2, '0');
+if (btn) { btn.disabled = l > 0; btn.innerText = l === 0 ? '🎁 ЗАБРАТЬ ДОБЫЧУ!' : 'Ожидание...'; }
 }, 500);
-
 renderUI();
-
