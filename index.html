@@ -16,12 +16,16 @@
             --text: #e0e6ed;
         }
         * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
-        body { background: var(--bg); color: var(--text); padding-bottom: 85px; user-select: none; }
+        body { background: var(--bg); color: var(--text); padding-bottom: 30px; user-select: none; }
         
+        /* Шапка и меню навигации */
+        .top-sticky {
+            position: sticky; top: 0; z-index: 20;
+            background: #10141f; border-bottom: 1px solid #1f293d;
+        }
         .header {
-            background: linear-gradient(180deg, #161b2b 0%, #090b10 100%);
-            padding: 12px 15px; border-bottom: 1px solid #1f293d;
-            position: sticky; top: 0; z-index: 10;
+            background: linear-gradient(180deg, #161b2b 0%, #10141f 100%);
+            padding: 12px 15px 8px 15px;
         }
         .user-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
         .profile-box { display: flex; align-items: center; gap: 10px; cursor: pointer; }
@@ -36,6 +40,20 @@
         .mini-icon { width: 22px; height: 22px; border-radius: 4px; object-fit: cover; background: #1a2234; }
         .bal-credits { color: #e2e8f0; font-weight: bold; }
         .bal-crystals { color: var(--cyan); font-weight: bold; }
+
+        /* Панель вкладок под балансом */
+        .nav {
+            display: flex; justify-content: space-around; padding: 8px 4px;
+            background: #0d111a; border-top: 1px solid #1f293d;
+        }
+        .nav-item {
+            background: none; border: none; color: #64748b;
+            display: flex; flex-direction: column; align-items: center;
+            font-size: 11px; gap: 3px; cursor: pointer; flex: 1; padding: 4px 0;
+            border-radius: 6px;
+        }
+        .nav-item.active { color: var(--cyan); font-weight: bold; background: rgba(0, 243, 255, 0.08); }
+        .nav-icon { font-size: 18px; }
 
         .tab-content { display: none; padding: 15px; }
         .tab-content.active { display: block; }
@@ -72,50 +90,41 @@
         .battle-log { background: #07090d; border: 1px solid #1f293d; border-radius: 8px; padding: 10px; font-family: monospace; font-size: 12px; color: #a8b5c8; margin-top: 10px; line-height: 1.5; }
         .rank-row { display: flex; justify-content: space-between; align-items: center; padding: 8px 10px; border-bottom: 1px solid #1c2436; font-size: 13px; }
         .rank-me { background: rgba(0, 243, 255, 0.1); border-radius: 6px; color: var(--cyan); font-weight: bold; }
-.nav {
-            background: #10141f;
-            border-bottom: 1px solid #1f293d;
-            display: flex;
-            justify-content: space-around;
-            padding: 8px 4px;
-            position: sticky;
-            top: 98px;
-            z-index: 15;
-        }
-        
-        }
-        .nav-item {
-            background: none; border: none; color: #64748b;
-            display: flex; flex-direction: column; align-items: center;
-            font-size: 10px; gap: 3px; cursor: pointer; flex: 1;
-        }
-        .nav-item.active { color: var(--cyan); font-weight: bold; }
-        .nav-icon { font-size: 18px; }
         .tax-note { font-size: 12px; color: #ff80bf; background: rgba(255,0,127,0.1); padding: 8px; border-radius: 6px; margin-bottom: 12px; }
     </style>
 </head>
 <body>
 
-    <div class="header">
-        <div class="user-row">
-            <div class="profile-box" onclick="cycleAvatar()">
-                <img id="avatar-img" src="./avatar1.jpg" class="avatar-img" alt="Avatar">
-                <div>
-                    <div class="user-name" id="player-name">Наемник</div>
-                    <div class="user-sub">Нажми на фото, чтобы сменить</div>
+    <div class="top-sticky">
+        <div class="header">
+            <div class="user-row">
+                <div class="profile-box" onclick="cycleAvatar()">
+                    <img id="avatar-img" src="./avatar1.jpg" class="avatar-img" alt="Avatar">
+                    <div>
+                        <div class="user-name" id="player-name">Наемник</div>
+                        <div class="user-sub">Нажми на фото, чтобы сменить</div>
+                    </div>
+                </div>
+                <div class="power-badge">⚔️ Сила: <span id="power-val">10</span></div>
+            </div>
+            <div class="balances">
+                <div class="bal-box">
+                    <div class="bal-left"><img src="./coin1.jpg" class="mini-icon"><span>Кредиты</span></div>
+                    <span class="bal-credits" id="credits-val">600</span>
+                </div>
+                <div class="bal-box">
+                    <div class="bal-left"><img src="./crystals.jpg" class="mini-icon"><span>Кристаллы</span></div>
+                    <span class="bal-crystals" id="crystals-val">25</span>
                 </div>
             </div>
-            <div class="power-badge">⚔️ Сила: <span id="power-val">10</span></div>
         </div>
-        <div class="balances">
-            <div class="bal-box">
-                <div class="bal-left"><img src="./coin1.jpg" class="mini-icon"><span>Кредиты</span></div>
-                <span class="bal-credits" id="credits-val">600</span>
-            </div>
-            <div class="bal-box">
-                <div class="bal-left"><img src="./cristall.jpg" class="mini-icon"><span>Кристаллы</span></div>
-                <span class="bal-crystals" id="crystals-val">25</span>
-            </div>
+
+        <div class="nav">
+            <button class="nav-item active" onclick="switchTab('raids', this)"><span class="nav-icon">🚀</span><span>Рейды</span></button>
+            <button class="nav-item" onclick="switchTab('inv', this)"><span class="nav-icon">🎒</span><span>Склад</span></button>
+            <button class="nav-item" onclick="switchTab('auc', this)"><span class="nav-icon">⚖️</span><span>Аукцион</span></button>
+            <button class="nav-item" onclick="switchTab('arena', this)"><span class="nav-icon">⚔️</span><span>Арена</span></button>
+            <button class="nav-item" onclick="switchTab('shop', this)"><span class="nav-icon">💎</span><span>Банк</span></button>
         </div>
     </div>
 
@@ -161,27 +170,20 @@
             <div class="card">
                 <div class="item-flex">
                     <img src="./chip6.jpg" class="item-img">
-                    <div class="item-info">
-                        <div class="card-header">
-                            <span class="card-title">🏢 Серверная Корпорации</span>
-                            <span style="color: var(--pink); font-size: 12px;">4 часа</span>
-                        </div>
-                        <div class="card-sub">Элитный рейд. Шанс добыть топовые чипы (V5/V6) и Катану для аукциона.</div>
-                    </div>
-                </div>
-                <button class="btn btn-pink" onclick="startRaid('Серверная Корпорации', 14400, 2500, 1.0)">Отправить бойца</button>
-            </div>
-        </div>
-    </div>
+                    <div class="item-info">🏢 Серверная Корпорации
+4 часа
 
-    <div id="tab-inv" class="tab-content">
-        <h3>Склад и Заточка</h3>
-        <div class="card-sub" style="margin-bottom:12px;">Улучшай снаряжение за Кредиты. До <b>+4</b> шанс 100%. С <b>+5</b> при неудаче предмет сгорает!</div>
-        <div id="inventory-list"></div>
-    </div>
+Элитный рейд. Шанс добыть топовые чипы (V5/V6) и Катану для аукциона.
 
-    <div id="tab-auc" class="tab-content">
-        <h3>Черный рынок (Аукцион)</h3>💎 Торговля только за Кристаллы. Налог площадки при продаже: 15%.
+
+Отправить бойца
+
+
+Склад и Заточка
+Улучшай снаряжение за Кредиты. До +4 шанс 100%. С +5 при неудаче предмет сгорает!
+
+Черный рынок (Аукцион)
+💎 Торговля только за Кристаллы. Налог площадки при продаже: 15%.
 
 Кибер-Арена (Рейтинг: 1000)
 
@@ -212,24 +214,10 @@
 
 Тестовое пополнение (+300 💎)
 
-🚀Рейды
-
-
-🎒Склад
-
-
-⚖️Аукцион
-
-
-⚔️Арена
-
-
-💎Банк
-
 const tg = window.Telegram?.WebApp;
 if (tg) tg.expand();
 const avatars = ['./avatar1.jpg', './avatar2.jpg', './avatar3.jpg', './avatar4.jpg'];
-let state = JSON.parse(localStorage.getItem('cyber_save_v3')) || {
+let state = JSON.parse(localStorage.getItem('cyber_save_v4')) || {
 avatarIdx: 0,
 credits: 600,
 crystals: 25,
@@ -250,7 +238,7 @@ const user = tg?.initDataUnsafe?.user;
 const playerName = user ? user.first_name : 'Наемник';
 document.getElementById('player-name').innerText = ⚡ ${playerName};
 function save() {
-localStorage.setItem('cyber_save_v3', JSON.stringify(state));
+localStorage.setItem('cyber_save_v4', JSON.stringify(state));
 renderUI();
 }
 function notify(msg) {
