@@ -200,4 +200,203 @@
         </button>
     </div>
 
-    <script>
+    <script>const tg = window.Telegram.WebApp;
+tg.expand();
+// Начальное состояние игрока
+let state = JSON.parse(localStorage.getItem('cyber_save_v1')) || {
+credits: 500,
+crystals: 20,
+activeRaid: null, // { name, endTime, rewardCredits, dropChance }
+inventory: [
+{ id: 1, name: 'Старый микрочип', rarity: 'common', plus: 0, basePower: 5 },
+{ id: 2, name: 'Плазменный резак', rarity: 'rare', plus: 2, basePower: 15 }
+],
+auction: [
+{ id: 101, seller: 'Kiber_Volk', name: 'Нейро-ускоритель', rarity: 'epic', plus: 5, basePower: 30, price: 45 },
+{ id: 102, seller: 'Shadow99', name: 'Титановый имплант', rarity: 'rare', plus: 4, basePower: 20, price: 15 },
+{ id: 103, seller: 'NeoTrader', name: 'Плазменный резак', rarity: 'rare', plus: 6, basePower: 15, price: 80 }
+]
+};
+// Имя из ТГ
+const user = tg.initDataUnsafe?.user;
+if (user) document.getElementById('player-name').innerText = ⚡ ${user.first_name};
+function save() {
+localStorage.setItem('cyber_save_v1', JSON.stringify(state));
+renderUI();
+}
+function notify(msg) {
+if (tg.showAlert) tg.showAlert(msg);
+else alert(msg);
+}
+// Переключение вкладок
+function switchTab(tabId, el) {
+document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+document.getElementById('tab-' + tabId).classList.add('active');
+el.classList.add('active');
+renderUI();
+}
+// Запуск рейда
+function startRaid(name, seconds, rewardCredits, dropChance) {
+if (state.activeRaid) return notify('Боец уже в рейде!');
+state.activeRaid = {
+name: name,
+endTime: Date.now() + seconds * 1000,
+rewardCredits: rewardCredits,
+dropChance: dropChance
+};
+save();
+}
+// Сбор награды с рейда
+function claimRaid() {
+if (!state.activeRaid || Date.now() < state.activeRaid.endTime) return;
+const r = state.activeRaid;
+state.credits += r.rewardCredits;
+let lootMsg = Получено: ${r.rewardCredits} 🪙;
+if (Math.random() <= r.dropChance) {
+const itemsPool = [
+{ name: 'Микрочип связи', rarity: 'common', basePower: 6 },
+{ name: 'Кибер-клинок', rarity: 'rare', basePower: 14 },
+{ name: 'Нейро-модуль X', rarity: 'epic', basePower: 28 }
+];
+const dropped = itemsPool[Math.floor(Math.random() * itemsPool.length)];
+state.inventory.push({
+id: Date.now(),
+name: dropped.name,
+rarity: dropped.rarity,
+plus: 0,
+basePower: dropped.basePower
+});
+lootMsg += \n🎁 Добыт предмет: ${dropped.name}!;
+}
+state.activeRaid = null;
+save();
+notify(lootMsg);
+}
+// Заточка предмета
+function upgradeItem(id) {
+const idx = state.inventory.findIndex(i => i.id === id);
+if (idx === -1) return;
+const item = state.inventory[idx];
+const cost = (item.plus + 1) * 150;
+if (state.credits < cost) return notify(Не хватает кредитов! Нужно ${cost} 🪙);
+state.credits -= cost;
+// Шанс успеха: до +4 = 100%, дальше падает
+let chance = 1.0;
+if (item.plus === 4) chance = 0.65;
+else if (item.plus === 5) chance = 0.45;
+else if (item.plus >= 6) chance = 0.25;
+if (Math.random() <= chance) {
+item.plus += 1;
+notify(✅ Успех! ${item.name} улучшен до +${item.plus}!);
+} else {
+state.inventory.splice(idx, 1);
+notify(💥 Провал! При заточке на +${item.plus + 1} предмет сгорел!);
+}
+save();
+}
+// Выставить на аукцион
+function sellOnAuction(id) {
+const idx = state.inventory.findIndex(i => i.id === id);
+if (idx === -1) return;
+const item = state.inventory[idx];
+const priceStr = prompt(Укажи цену в Кристаллах 💎 за "${item.name} +${item.plus}" (налог 15%):, (item.plus + 1) * 5);
+const price = parseInt(priceStr);
+if (!price || price <= 0) return;
+const youGet = Math.floor(price * 0.85);
+state.inventory.splice(idx, 1);
+// Имитация быстрой продажи на тесте или добавление в список
+state.auction.unshift({
+id: Date.now(),
+seller: 'Вы (Ваш лот)',
+name: item.name,
+rarity: item.rarity,
+plus: item.plus,
+basePower: item.basePower,
+price: price,
+isMine: true
+});
+save();
+notify(Лот выставлен за ${price} 💎!\nПосле покупки вы получите ${youGet} 💎 (налог 15% удержан).);
+}
+// Покупка на аукционе
+function buyAuctionItem(id) {
+const idx = state.auction.findIndex(a => a.id === id);
+if (idx === -1) return;
+const lot = state.auction[idx];
+if (lot.isMine) {
+// Снять свой лот
+state.auction.splice(idx, 1);
+state.inventory.push({ id: Date.now(), name: lot.name, rarity: lot.rarity, plus: lot.plus, basePower: lot.basePower });
+save();
+return notify('Лот снят с продажи и возвращен на склад.');
+}
+if (state.crystals < lot.price) return notify(Недостаточно кристаллов! Нужно ${lot.price} 💎);
+state.crystals -= lot.price;
+state.auction.splice(idx, 1);
+state.inventory.push({
+id: Date.now(),
+name: lot.name,
+rarity: lot.rarity,
+plus: lot.plus,
+basePower: lot.basePower
+});
+save();
+notify(🎉 Куплено: ${lot.name} +${lot.plus} за ${lot.price} 💎!);
+}
+// Тестовая покупка кристаллов
+function buyCrystals(amount) {
+state.crystals += amount;
+save();
+notify(💎 На баланс зачислено +${amount} Кристаллов!);
+}
+// Отрисовка интерфейса
+function renderUI() {
+document.getElementById('credits-val').innerText = state.credits;
+document.getElementById('crystals-val').innerText = state.crystals;
+// Расчет общей силы
+let totalPower = 10;
+state.inventory.forEach(i => totalPower += i.basePower * (i.plus + 1));
+document.getElementById('power-val').innerText = totalPower;
+// Рейды
+if (state.activeRaid) {
+document.getElementById('raid-list').style.display = 'none';
+document.getElementById('active-raid-panel').style.display = 'block';
+document.getElementById('active-raid-name').innerText = state.activeRaid.name;
+} else {
+document.getElementById('raid-list').style.display = 'block';
+document.getElementById('active-raid-panel').style.display = 'none';
+}
+// Инвентарь
+const invEl = document.getElementById('inventory-list');
+if (state.inventory.length === 0) {
+invEl.innerHTML = 'Склад пуст. Отправь бойца в рейд за добычей!';
+} else {
+invEl.innerHTML = state.inventory.map(item => {
+const upgCost = (item.plus + 1) * 150;
+const chanceText = item.plus < 4 ? '100%' : (item.plus === 4 ? '65% (Риск!)' : '45% (Риск!)');
+return <div class="card rarity-${item.rarity}"> <div class="card-header"> <span class="card-title">${item.name} <span class="plus-tag">+${item.plus}</span></span> <span style="font-size: 13px; color: var(--pink);">⚔️ +${item.basePower * (item.plus + 1)}</span> </div> <div class="card-sub">Шанс заточки: ${chanceText}</div> <div class="btn-row"> <button class="btn btn-sm" style="flex:1" onclick="upgradeItem(${item.id})">🔨 Точить (${upgCost} 🪙)</button> <button class="btn btn-pink btn-sm" style="flex:1" onclick="sellOnAuction(${item.id})">💎 На рынок</button> </div> </div>;
+}).join('');
+}
+// Аукцион
+const aucEl = document.getElementById('auction-list');
+aucEl.innerHTML = state.auction.map(lot => <div class="card rarity-${lot.rarity}"> <div class="card-header"> <span class="card-title">${lot.name} <span class="plus-tag">+${lot.plus}</span></span> <span style="color: var(--cyan); font-weight: bold;">${lot.price} 💎</span> </div> <div class="card-sub">Продавец: <b>${lot.seller}</b> | Сила: +${lot.basePower * (lot.plus + 1)}</div> <button class="btn ${lot.isMine ? '' : 'btn-green'} btn-sm" style="width:100%" onclick="buyAuctionItem(${lot.id})"> ${lot.isMine ? 'Снять лот с продажи' :Купить за ${lot.price} 💎} </button> </div> ).join('');
+}
+// Обновление таймера каждую секунду
+setInterval(() => {
+if (!state.activeRaid) return;
+const left = Math.max(0, Math.ceil((state.activeRaid.endTime - Date.now()) / 1000));
+const h = String(Math.floor(left / 3600)).padStart(2, '0');
+const m = String(Math.floor((left % 3600) / 60)).padStart(2, '0');
+const s = String(left % 60).padStart(2, '0');
+document.getElementById('raid-timer').innerText = ${h}:${m}:${s};
+const btn = document.getElementById('claim-btn');
+if (left === 0) {
+btn.disabled = false;
+btn.innerText = '🎁 ЗАБРАТЬ ДОБЫЧУ!';
+} else {
+btn.disabled = true;
+btn.innerText = 'Ожидание завершения...';
+}
+}, 500);
+renderUI();
