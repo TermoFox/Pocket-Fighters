@@ -238,25 +238,40 @@ const sub = l.type === 'item' ? 'Продавец: ' + l.seller + ' | Сила: 
 return '' + l.name + (l.plus !== undefined ? ' +' + l.plus + '' : '') + '' + l.price + ' 💎' + sub + '' + (l.isMine ? 'Снять лот с продажи' : 'Купить за ' + l.price + ' 💎') + '';
 }).join('');
 box.innerHTML = 'Черный рынок💎 Экипировка, Рамки и Аватары за Кристаллы. Налог: 15%.' + lotsHtml + '';
-} else if (currentTab === 'arena') {
-const ldr = [{ name: 'CyberKing', rating: 2450 }, { name: 'Arasaka_Agent', rating: 1980 }, { name: 'Kiber_Volk', rating: 1520 }, { name: 'Valkyrie_X', rating: 1210 }, { name: playerName + ' (Вы)', rating: state.rating, isMe: true }].sort((a, b) => b.rating - a.rating);
-const ldrHtml = ldr.map((p, i) => '#' + (i + 1) + ' ' + p.name + '🏆 ' + p.rating + '').join('');
-const logHtml = state.lastLog ? '' + state.lastLog + '' : '';
-box.innerHTML = 'Кибер-Арена (Рейтинг: ' + state.rating + ')Побеждай за счет Силы заточенных предметов!⚔️ Найти соперника и в бой' + logHtml + 'Топ наемников' + ldrHtml + '';
-} else if (currentTab === 'shop') {
-box.innerHTML = 'Банк и Премиум-образы' +
-'Горсть кристаллов (50 💎)490 ₽Пополнение счета кристаллов.Тест (+50 💎)' +
-'Кейс Корпората (300 💎)2 490 ₽Выбор лидеров Арены.Тест (+300 💎)' +
-'Эксклюзив за Кристаллы' +
-'Рамка: Золото Корпорации80 💎Яркое золотое свечение профиля.Купить за 80 💎' +
-'Аватар: Призрак Сети100 💎Легендарный облик наемника.Купить за 100 💎';
+  } else if (currentTab === 'inv') {
+    const h = state.inventory.length === 0 ? '<div class="card-sub">Склад пуст. Отправь бойца в рейд!</div>' : state.inventory.map(it => {
+      const c = (it.plus + 1) * 150, ch = it.plus < 4 ? '100%' : (it.plus === 4 ? '65%' : '45%');
+      return '<div class="card rarity-' + it.rarity + '"><div class="item-flex"><img src="' + it.img + '" class="item-img"><div class="item-info"><div class="card-header"><span class="card-title">' + it.name + ' <span class="plus-tag">+' + it.plus + '</span></span><span style="font-size:12px;color:var(--pink);">⚔️ +' + (it.basePower * (it.plus + 1)) + '</span></div><div class="card-sub">Шанс заточки: ' + ch + '</div></div></div><div class="btn-row"><button class="btn btn-sm" style="flex:1" onclick="upgradeItem(' + it.id + ')">🔨 Точить (' + c + ' 🪙)</button><button class="btn btn-pink btn-sm" style="flex:1" onclick="sellOnAuction(' + it.id + ')">💎 На рынок</button></div></div>';
+    }).join('');
+    box.innerHTML = '<div style="padding:15px;"><h3>Склад и Заточка</h3><div class="card-sub" style="margin-bottom:12px;">До <b>+4</b> шанс 100%. С <b>+5</b> предмет может сгореть!</div>' + h + '</div>';
+  } else if (currentTab === 'auc') {
+    const h = state.auction.map(l => {
+      const cls = l.type === 'frame' ? 'item-img ' + l.css : 'item-img';
+      const sub = l.type === 'item' ? 'Продавец: <b>' + l.seller + '</b> | Сила: <b>+' + (l.basePower * (l.plus + 1)) + '</b>' : 'Продавец: <b>' + l.seller + '</b> | Образ';
+      return '<div class="card rarity-' + l.rarity + '"><div class="item-flex" style="margin-bottom:8px;"><img src="' + l.img + '" class="' + cls + '"><div class="item-info"><div class="card-header"><span class="card-title">' + l.name + (l.plus !== undefined ? ' <span class="plus-tag">+' + l.plus + '</span>' : '') + '</span><span style="color:var(--cyan);font-weight:bold;">' + l.price + ' 💎</span></div><div class="card-sub">' + sub + '</div></div></div><button class="btn ' + (l.isMine ? '' : 'btn-green') + ' btn-sm" style="width:100%" onclick="buyAuctionItem(' + l.id + ')">' + (l.isMine ? 'Снять лот с продажи' : 'Купить за ' + l.price + ' 💎') + '</button></div>';
+    }).join('');
+    box.innerHTML = '<div style="padding:15px;"><h3>Черный рынок</h3><div class="tax-note">💎 Экипировка, Рамки и Аватары за Кристаллы. Налог: <b>15%</b>.</div>' + h + '</div>';
+  } else if (currentTab === 'arena') {
+    const ldr = [{ name: 'CyberKing', rating: 2450 }, { name: 'Arasaka_Agent', rating: 1980 }, { name: 'Kiber_Volk', rating: 1520 }, { name: 'Valkyrie_X', rating: 1210 }, { name: playerName + ' (Вы)', rating: state.rating, isMe: true }].sort((a, b) => b.rating - a.rating);
+    const h = ldr.map((p, i) => '<div class="rank-row ' + (p.isMe ? 'rank-me' : '') + '"><span>#' + (i + 1) + ' ' + p.name + '</span><span>🏆 ' + p.rating + '</span></div>').join('');
+    box.innerHTML = '<div style="padding:15px;"><h3>Кибер-Арена (Рейтинг: <span style="color:var(--gold);">' + state.rating + '</span>)</h3><div class="card"><div class="card-sub">Побеждай за счет Силы заточенных предметов!</div><button class="btn btn-pink" onclick="fightArena()">⚔️ Найти соперника и в бой</button>' + (state.lastLog ? '<div class="battle-log">' + state.lastLog + '</div>' : '') + '</div><h3>Топ наемников</h3><div class="card">' + h + '</div></div>';
+  } else if (currentTab === 'shop') {
+    box.innerHTML = '<div style="padding:15px;"><h3>Банк и Премиум-образы</h3>' +
+      '<div class="card"><div class="item-flex"><img src="./crystals.jpg" class="item-img"><div class="item-info"><div class="card-header"><span class="card-title">Горсть кристаллов (50 💎)</span><span style="color:var(--green);font-weight:bold;">490 ₽</span></div><div class="card-sub">Пополнение счета кристаллов.</div></div></div><button class="btn" onclick="buyCrystals(50)">Тест (+50 💎)</button></div>' +
+      '<div class="card"><div class="item-flex"><img src="./crystals.jpg" class="item-img"><div class="item-info"><div class="card-header"><span class="card-title">Кейс Корпората (300 💎)</span><span style="color:var(--green);font-weight:bold;">2 490 ₽</span></div><div class="card-sub">Выбор лидеров Арены.</div></div></div><button class="btn btn-pink" onclick="buyCrystals(300)">Тест (+300 💎)</button></div>' +
+      '<h3>Эксклюзив за Кристаллы</h3>' +
+      '<div class="card rarity-legend"><div class="item-flex"><img src="./avatar1.jpg" class="item-img frame-gold"><div class="item-info"><div class="card-header"><span class="card-title">Рамка: Золото Корпорации</span><span style="color:var(--cyan);font-weight:bold;">80 💎</span></div><div class="card-sub">Яркое золотое свечение профиля.</div></div></div><button class="btn btn-gold" onclick="buyShopCosmetic(\'frame\',\'fr_gold\',80)">Купить за 80 💎</button></div>' +
+      '<div class="card rarity-legend"><div class="item-flex"><img src="./avatar4.jpg" class="item-img"><div class="item-info"><div class="card-header"><span class="card-title">Аватар: Призрак Сети</span><span style="color:var(--cyan);font-weight:bold;">100 💎</span></div><div class="card-sub">Легендарный облик наемника.</div></div></div><button class="btn btn-gold" onclick="buyShopCosmetic(\'avatar\',\'av4\',100)">Купить за 100 💎</button></div></div>';
+  }
 }
-}
+
 setInterval(() => {
-if (!state.activeRaid || currentTab !== 'raids') return;
-const l = Math.max(0, Math.ceil((state.activeRaid.endTime - Date.now()) / 1000));
-const tEl = document.getElementById('raid-timer'), btn = document.getElementById('claim-btn');
-if (tEl) tEl.innerText = String(Math.floor(l / 3600)).padStart(2, '0') + ':' + String(Math.floor((l % 3600) / 60)).padStart(2, '0') + ':' + String(l % 60).padStart(2, '0');
-if (btn) { btn.disabled = l > 0; btn.innerText = l === 0 ? '🎁 ЗАБРАТЬ ДОБЫЧУ!' : 'Ожидание...'; }
+  if (!state.activeRaid || currentTab !== 'raids') return;
+  const l = Math.max(0, Math.ceil((state.activeRaid.endTime - Date.now()) / 1000));
+  const tEl = document.getElementById('raid-timer'), btn = document.getElementById('claim-btn');
+  if (tEl) tEl.innerText = String(Math.floor(l / 3600)).padStart(2, '0') + ':' + String(Math.floor((l % 3600) / 60)).padStart(2, '0') + ':' + String(l % 60).padStart(2, '0');
+  if (btn) { btn.disabled = l > 0; btn.innerText = l === 0 ? '🎁 ЗАБРАТЬ ДОБЫЧУ!' : 'Ожидание...'; }
 }, 500);
+
 renderUI();
+
