@@ -85,6 +85,161 @@ async function switchTab(id, el) {
   if (id === 'auc' || id === 'arena') await refreshMarketAndTop();
   renderUI();
 }
+function equipCosmetic(type, id) {
+  if (type === 'avatar') state.equippedAv = id; else state.equippedFr = id;
+  savePlayer();
+}
+
+function craftCosmetic(type) {
+  if (type === 'frame') {
+    if (state.resFiber < 3) return notify('Нужно 3 Нано-волокна 🧵 из рейдов!');
+    state.resFiber -= 3;
+    const pool = ALL_FRAMES.filter(f => f.id !== 'fr_none');
+    const won = pool[Math.floor(Math.random() * pool.length)];
+    if (!state.ownedFrames.includes(won.id)) state.ownedFrames.push(won.id);
+    savePlayer(); notify('🎨 Скрафчена рамка: ' + won.name + '!');
+  } else {
+    if (state.resHolo < 2) return notify('Нужно 2 Голо-ядра 💠 из рейдов!');
+    state.resHolo -= 2;
+    const pool = ALL_AVATARS.filter(a => a.id !== 'av1');
+    const won = pool[Math.floor(Math.random() * pool.length)];
+    if (!state.ownedAvatars.includes(won.id)) state.ownedAvatars.push(won.id);
+    savePlayer(); notify('🧬 Синтезирован аватар: ' + won.name + '!');
+  }
+}
+
+async function sellCosmetic(type, id) {
+  const obj = type === 'avatar' ? ALL_AVATARS.find(a => a.id === id) : ALL_FRAMES.find(f => f.id === id);
+  const p = parseInt(prompt('Цена в Кристаллах 💎 за "' + obj.name + '" (налог 15%):', 25));
+  if (!p || p <= 0) return;
+  if (type === 'avatar') {
+    state.ownedAvatars = state.ownedAvatars.filter(x => x !== id);
+    if (state.equippedAv === id) state.equippedAv = 'av1';
+  } else {
+    state.ownedFrames = state.ownedFrames.filter(x => x !== id);
+    if (state.equippedFr === id) state.equippedFr = 'fr_none';
+  }
+  await savePlayer();
+  await sb.from('market_lots').insert({
+    seller_id: myTgId, seller_name: playerName, lot_type: type, price: p,
+    item_data: { itemId: id, name: (type === 'avatar' ? 'Аватар: ' : 'Рамка: ') + obj.name, img: obj.img || './avatar1.jpg', css: obj.css || '', rarity: obj.rarity }
+  });
+  await refreshMarketAndTop(); renderUI();
+  notify('Выставлено на общий рынок за ' + p + ' 💎! Получите ' + Math.floor(p * 0.85) + ' 💎.');
+}
+
+function buyShopCosmetic(type, id, price) {
+  if (state.crystals < price) return notify('Не хватает кристаллов! Нужно ' + price + ' 💎');
+  if (type === 'avatar' && state.ownedAvatars.includes(id)) return notify('Аватар уже есть!');
+  if (type === 'frame' && state.ownedFrames.includes(id)) return notify('Рамка уже есть!');
+  state.crystals -= price;
+  if (type === 'avatar') { state.ownedAvatars.push(id); state.equippedAv = id; }
+  else { state.ownedFrames.push(id); state.equippedFr = id; }
+  savePlayer(); notify('🎉 Куплено и надето!');
+}
+
+async function startRaid(name, sec, rew, ch) {
+  if (state.activeRaid) return notify('Боец уже в рейде!');
+  const { data: endIso } = await sb.rpc('start_server_raid', { p_tg_id: myTgId, p_name: name, p_sec: sec, p_rew: rew, p_drop: ch });
+  if (endIso) {
+    state.activeRaid = { name, endTime: new Date(endIso).getTime(), rewardCredits: rew, dropChance: ch };
+    renderUI();
+  }
+}
+
+async function claimRaid() {
+  if (!state.activeRaid) return;
+  const { data: ok } = await sb.rpc('check_server_raid', { p_tg_id: myTgId });
+  if (!ok) return notify('⛔ По серверным часам рейд еще не завершен! Перевод времени на телефоне не работает.');
+  const r = state.activeRaid; state.credits += r.rewardCredits;
+  const addFiber = Math.floor(Math.random() * 3) + 1;
+  const addHolo = Math.random() < 0.4 ? 1 : 0;
+  state.resFiber += addFiber; state.resHolo += addHolo;
+  let msg = 'Получено: ' + r.rewardCredits + ' 🪙, +' + addFiber + ' 🧵' + (addHolo ? ', +1 💠' : '');
+  if (Math.random() <= r.dropChance) {
+    const pool = [
+      { name: 'Базовый чип V1', img: './chip1.jpg', rarity: 'common', basePower: 6 },
+      { name: 'Боевой чип V3', img: './chip3.jpg', rarity: 'rare', basePower: 14 },
+      { name: 'Импульсный Лук', img: './bow.jpg', rarity: 'rare', basePower: 18 },
+      { name: 'Энерго-Молот', img: './hammer.jpg', rarity: 'rare', basePower: 20 },
+      { name: 'Неоновая Катана', img: './katana.jpg', rarity: 'epic', basePower: 26 },
+      { name: 'Квантовый чип V5', img: './chip5.jpg', rarity: 'epic', basePower: 32 },
+      { name: 'Ядро ИИ V6', img: './chip6.jpg', rarity: 'legend', basePower: 45 }
+    ];
+    const d = pool[Math.floor(Math.random() * pool.length)];
+    state.inventory.push({ id: Date.now(), ...d, plus: 0 });
+    msg += '\n🎁 Добыто: ' + d.name + '!';
+  }
+  state.activeRaid = null;
+  await savePlayer(); notify(msg);
+}
+
+function upgradeItem(id) {
+  const idx = state.inventory.findIndex(i => i.id === id); if (idx === -1) return;
+  const it = state.inventory[idx], cost = (it.plus + 1) * 150;
+  if (state.credits < cost) return notify('Не хватает кредитов! Нужно ' + cost + ' 🪙');
+  state.credits -= cost;
+  let ch = it.plus < 4 ? 1.0 : (it.plus === 4 ? 0.65 : (it.plus === 5 ? 0.45 : 0.25));
+  if (Math.random() <= ch) { it.plus += 1; notify('✅ Успех! ' + it.name + ' заточен до +' + it.plus + '!'); }
+  else { state.inventory.splice(idx, 1); notify('💥 Провал! Предмет сгорел!'); }
+  savePlayer();
+}
+
+async function sellOnAuction(id) {
+  const idx = state.inventory.findIndex(i => i.id === id); if (idx === -1) return;
+  const it = state.inventory[idx];
+  const p = parseInt(prompt('Цена в Кристаллах 💎 (налог 15%):', (it.plus + 1) * 5));
+  if (!p || p <= 0) return;
+  state.inventory.splice(idx, 1);
+  await savePlayer();
+  await sb.from('market_lots').insert({
+    seller_id: myTgId, seller_name: playerName, lot_type: 'item', price: p,
+    item_data: { name: it.name, img: it.img, rarity: it.rarity, plus: it.plus, basePower: it.basePower }
+  });
+  await refreshMarketAndTop(); renderUI();
+  notify('Лот выставлен за ' + p + ' 💎! Получите ' + Math.floor(p * 0.85) + ' 💎.');
+}
+
+async function buyAuctionItem(id) {
+  const { data: lot } = await sb.from('market_lots').select('*').eq('id', id).maybeSingle();
+  if (!lot) { await refreshMarketAndTop(); renderUI(); return notify('Этот лот уже выкупил другой игрок!'); }
+  const d = lot.item_data;
+  if (lot.seller_id === myTgId) {
+    await sb.from('market_lots').delete().eq('id', id);
+    if (lot.lot_type === 'avatar') state.ownedAvatars.push(d.itemId);
+    else if (lot.lot_type === 'frame') state.ownedFrames.push(d.itemId);
+    else state.inventory.push({ id: Date.now(), name: d.name, img: d.img, rarity: d.rarity, plus: d.plus, basePower: d.basePower });
+    await savePlayer(); await refreshMarketAndTop(); renderUI();
+    return notify('Лот снят и возвращен!');
+  }
+  if (state.crystals < lot.price) return notify('Недостаточно кристаллов! Нужно ' + lot.price + ' 💎');
+  if (lot.lot_type === 'avatar' && state.ownedAvatars.includes(d.itemId)) return notify('Аватар уже есть!');
+  if (lot.lot_type === 'frame' && state.ownedFrames.includes(d.itemId)) return notify('Рамка уже есть!');
+
+  state.crystals -= lot.price;
+  await sb.from('market_lots').delete().eq('id', id);
+  const sellerGets = Math.floor(lot.price * 0.85);
+  const { data: sp } = await sb.from('players').select('crystals').eq('tg_id', lot.seller_id).maybeSingle();
+  if (sp) await sb.from('players').update({ crystals: sp.crystals + sellerGets }).eq('tg_id', lot.seller_id);
+
+  if (lot.lot_type === 'avatar') { state.ownedAvatars.push(d.itemId); state.equippedAv = d.itemId; }
+  else if (lot.lot_type === 'frame') { state.ownedFrames.push(d.itemId); state.equippedFr = d.itemId; }
+  else state.inventory.push({ id: Date.now(), name: d.name, img: d.img, rarity: d.rarity, plus: d.plus, basePower: d.basePower });
+  await savePlayer(); await refreshMarketAndTop(); renderUI();
+  notify('🎉 Куплено: ' + d.name + '!');
+}
+
+function buyCrystals(a) { state.crystals += a; savePlayer(); notify('💎 Зачислено +' + a + ' Кристаллов!'); }
+
+function fightArena() {
+  const mp = getTotalPower();
+  const ens = [{ name: 'Кибер-Панк_01', power: 45 }, { name: 'GhostRunner', power: 110 }, { name: 'Valkyrie_X', power: 240 }, { name: 'Arasaka_Agent', power: 450 }, { name: 'CyberKing', power: 850 }];
+  const en = ens[Math.floor(Math.random() * ens.length)];
+  const win = mp * (0.9 + Math.random() * 0.25) >= en.power * (0.9 + Math.random() * 0.25);
+  if (win) { state.rating += 25; state.credits += 120; state.lastLog = '<div>⚔️ Соперник: <b>' + en.name + '</b> (' + en.power + ')</div><div style="color:var(--green);font-weight:bold;">🏆 ПОБЕДА! +25 рейтинга и +120 🪙</div>'; }
+  else { state.rating = Math.max(800, state.rating - 15); state.lastLog = '<div>⚔️ Соперник: <b>' + en.name + '</b> (' + en.power + ')</div><div style="color:var(--pink);font-weight:bold;">❌ ПОРАЖЕНИЕ! -15 рейтинга</div>'; }
+  savePlayer();
+}
 function el(tag, cls, html) {
   const d = document.createElement(tag);
   if (cls) d.className = cls;
