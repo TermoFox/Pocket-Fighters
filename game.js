@@ -397,7 +397,7 @@ function renderUI() {
 
     wrap.appendChild(el('h3', '', 'Топ наемников'));
     const lc = el('div', 'card');
-    const ldr = [{ name: 'CyberKing', rating: 2450 }, { name: 'Arasaka_Agent', rating: 1980 }, { name: 'Kiber_Volk', rating: 1520 }, { name: 'Valkyrie_X', rating: 1210 }, { name: playerName + ' (Вы)', rating: state.rating, isMe: true }].sort((a, b) => b.rating - a.rating);
+    const ldr = state.leaders.length ? state.leaders : [{ name: playerName + ' (Вы)', rating: state.rating, isMe: true }];
     ldr.forEach((p, i) => {
       const r = el('div', 'rank-row ' + (p.isMe ? 'rank-me' : ''));
       r.append(el('span', '', '#' + (i + 1) + ' ' + p.name), el('span', '', '🏆 ' + p.rating));
@@ -432,4 +432,4 @@ const tEl = document.getElementById('raid-timer'), btn = document.getElementById
 if (tEl) tEl.innerText = String(Math.floor(l / 3600)).padStart(2, '0') + ':' + String(Math.floor((l % 3600) / 60)).padStart(2, '0') + ':' + String(l % 60).padStart(2, '0');
 if (btn) { btn.disabled = l > 0; btn.innerText = l === 0 ? '🎁 ЗАБРАТЬ ДОБЫЧУ!' : 'Ожидание...'; }
 }, 500);
-renderUI();
+loadFromServer();
