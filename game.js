@@ -1,7 +1,7 @@
 const tg = window.Telegram?.WebApp;
 if (tg) tg.expand();
 
-const SB_URL = 'https://supabase.co';
+const SB_URL = 'https://sivjtdfpcgelqrbtbdor.supabase.co';
 const SB_KEY = 'sb_publishable_vzTIUG7Ycq5uCGtPfEXYkg_oM0DjhhT';
 const sb = window.supabase.createClient(SB_URL, SB_KEY);
 
