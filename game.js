@@ -140,10 +140,14 @@ function buyShopCosmetic(type, id, price) {
 
 async function startRaid(name, sec, rew, ch) {
   if (state.activeRaid) return notify('Боец уже в рейде!');
-  const { data: endIso } = await sb.rpc('start_server_raid', { p_tg_id: myTgId, p_name: name, p_sec: sec, p_rew: rew, p_drop: ch });
+  await sb.from('players').upsert({ tg_id: myTgId, name: playerName }, { onConflict: 'tg_id', ignoreDuplicates: true });
+  const { data: endIso, error } = await sb.rpc('start_server_raid', { p_tg_id: myTgId, p_name: name, p_sec: sec, p_rew: rew, p_drop: ch });
+  if (error) return notify('Ошибка сервера: ' + error.message);
   if (endIso) {
     state.activeRaid = { name, endTime: new Date(endIso).getTime(), rewardCredits: rew, dropChance: ch };
     renderUI();
+  } else {
+    notify('Не удалось запустить рейд. Проверь настройки RLS в Supabase!');
   }
 }
 
